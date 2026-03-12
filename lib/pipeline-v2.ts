@@ -97,36 +97,47 @@ async function generateAssets(
 ): Promise<Record<number, string>> {
   const assets: Record<number, string> = {};
 
-  // 병렬 처리
+  // 병렬 처리 (개별 에셋 실패 시에도 나머지 계속 진행)
   const tasks = scenes.map(async (scene: any) => {
-    if (scene.type === 'ai_video') {
-      // AI 영상 생성 (Image-to-Video)
-      const endpoint = getModelEndpoint(scene.model);
-      const result = await callFalAI(endpoint, {
-        prompt: scene.prompt,
-        image_url: inputImages[scene.reference_image] || Object.values(inputImages)[0],
-        duration: String(scene.duration),
-        aspect_ratio: '9:16',
-      });
-      assets[scene.scene_no] = result.video?.url || result.output?.url;
+    try {
+      if (scene.type === 'ai_video') {
+        const endpoint = getModelEndpoint(scene.model);
+        const result = await callFalAI(endpoint, {
+          prompt: scene.prompt,
+          image_url: inputImages[scene.reference_image] || Object.values(inputImages)[0],
+          duration: String(scene.duration),
+          aspect_ratio: '9:16',
+        });
+        assets[scene.scene_no] = result.video?.url || result.output?.url;
 
-    } else if (scene.type === 'generated_image') {
-      // AI 이미지 생성
-      const result = await callFalAI('fal-ai/flux-pro/v1.1', {
-        prompt: scene.generation_prompt,
-        image_size: { width: 1080, height: 1920 },
-        num_images: 1,
-      });
-      assets[scene.scene_no] = result.images?.[0]?.url;
+      } else if (scene.type === 'generated_image') {
+        const result = await callFalAI('fal-ai/flux-pro/v1.1', {
+          prompt: scene.generation_prompt,
+          image_size: { width: 1080, height: 1920 },
+          num_images: 1,
+        });
+        assets[scene.scene_no] = result.images?.[0]?.url;
 
-    } else if (scene.type === 'motion_image') {
-      // 원본 이미지 사용
-      assets[scene.scene_no] = inputImages[scene.source] || Object.values(inputImages)[0];
+      } else if (scene.type === 'motion_image') {
+        assets[scene.scene_no] = inputImages[scene.source] || Object.values(inputImages)[0];
+      }
+    } catch (err) {
+      console.error(`[generateAssets] scene ${scene.scene_no} (${scene.type}) failed:`, err);
+      // 실패한 에셋은 폴백 이미지로 대체
+      if (scene.type !== 'motion_image') {
+        assets[scene.scene_no] = inputImages[scene.reference_image || scene.source] || Object.values(inputImages)[0];
+      }
     }
   });
 
   await Promise.all(tasks);
   return assets;
+}
+
+function safeJsonParse(text: string): any {
+  const parsed = JSON.parse(text);
+  // 배열 응답이면 첫 번째 요소 사용
+  return Array.isArray(parsed) ? parsed[0] : parsed;
 }
 
 async function callFalAI(endpoint: string, input: any): Promise<any> {
@@ -144,7 +155,18 @@ async function callFalAI(endpoint: string, input: any): Promise<any> {
     throw new Error(`fal.ai submit error: ${submitRes.status} - ${await submitRes.text()}`);
   }
 
-  const { request_id } = await submitRes.json();
+  const submitText = await submitRes.text();
+  const submitData = safeJsonParse(submitText);
+
+  // request_id 없이 바로 결과가 온 경우 (동기 응답) → 폴링 불필요
+  if (!submitData.request_id) {
+    if (submitData.video || submitData.images || submitData.output) {
+      return submitData;
+    }
+    throw new Error(`fal.ai: no request_id and no result in response`);
+  }
+
+  const { request_id } = submitData;
 
   // 폴링
   const startTime = Date.now();
@@ -155,18 +177,20 @@ async function callFalAI(endpoint: string, input: any): Promise<any> {
       `https://queue.fal.run/${endpoint}/requests/${request_id}/status`,
       { headers: { 'Authorization': `Key ${process.env.FAL_KEY}` } }
     );
-    const status = await statusRes.json();
+    const statusText = await statusRes.text();
+    const status = safeJsonParse(statusText);
 
     if (status.status === 'COMPLETED') {
       const resultRes = await fetch(
         `https://queue.fal.run/${endpoint}/requests/${request_id}`,
         { headers: { 'Authorization': `Key ${process.env.FAL_KEY}` } }
       );
-      return resultRes.json();
+      const resultText = await resultRes.text();
+      return safeJsonParse(resultText);
     }
 
     if (status.status === 'FAILED') {
-      throw new Error(`fal.ai generation failed`);
+      throw new Error(`fal.ai generation failed: ${status.error || 'unknown'}`);
     }
   }
   throw new Error('fal.ai timeout');

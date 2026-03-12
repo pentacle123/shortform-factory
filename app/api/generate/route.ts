@@ -41,22 +41,44 @@ export async function POST(request: NextRequest) {
     // 파이프라인 실행
     const result = await runPipeline(input);
 
-    return NextResponse.json({
-      success: true,
-      videoUrl: result.videoUrl,
-      storyboard: result.storyboard,
-      totalCost: result.totalCost,
-      generationTimeMs: result.generationTimeMs,
-      metadata: result.storyboard.metadata,
-    });
+    // 안전한 JSON 직렬화
+    let responseBody: Record<string, any>;
+    try {
+      responseBody = {
+        success: true,
+        videoUrl: result.videoUrl,
+        storyboard: result.storyboard,
+        totalCost: result.totalCost,
+        generationTimeMs: result.generationTimeMs,
+        metadata: result.storyboard?.metadata ?? null,
+      };
+      // 직렬화 검증
+      JSON.stringify(responseBody);
+    } catch (serializeError) {
+      console.error('[API] Response serialization error:', serializeError);
+      responseBody = {
+        success: true,
+        videoUrl: result.videoUrl,
+        totalCost: result.totalCost,
+        generationTimeMs: result.generationTimeMs,
+        metadata: null,
+        storyboard: null,
+        warning: 'Storyboard data could not be serialized',
+      };
+    }
+
+    return NextResponse.json(responseBody);
 
   } catch (error) {
     console.error('[API] Pipeline error:', error);
+    let errorMessage: string;
+    try {
+      errorMessage = error instanceof Error ? error.message : String(error);
+    } catch {
+      errorMessage = 'Unknown error';
+    }
     return NextResponse.json(
-      { 
-        error: error instanceof Error ? error.message : 'Unknown error',
-        success: false 
-      },
+      { error: errorMessage, success: false },
       { status: 500 }
     );
   }
