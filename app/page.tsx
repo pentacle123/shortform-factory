@@ -319,7 +319,7 @@ export default function Home() {
 
                   {/* Scene list */}
                   <Card title="씬 구성">
-                    {storyboard.scenes.map((scene: any, i: number) => (
+                    {(storyboard.scenes ?? []).map((scene: any, i: number) => (
                       <div key={i} style={{
                         background: '#0f172a', borderRadius: 8, padding: '10px 14px', marginBottom: 6,
                         display: 'flex', alignItems: 'center', gap: 10,
@@ -342,26 +342,30 @@ export default function Home() {
                   </Card>
 
                   {/* Narration */}
-                  <div style={{ background: '#0f172a', borderRadius: 10, padding: 14 }}>
-                    <div style={{ fontSize: 10, color: '#22c55e', fontWeight: 700, textTransform: 'uppercase', marginBottom: 6 }}>나레이션</div>
-                    <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.7 }}>{storyboard.narration.full_script}</div>
-                  </div>
+                  {storyboard.narration?.full_script && (
+                    <div style={{ background: '#0f172a', borderRadius: 10, padding: 14 }}>
+                      <div style={{ fontSize: 10, color: '#22c55e', fontWeight: 700, textTransform: 'uppercase', marginBottom: 6 }}>나레이션</div>
+                      <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.7 }}>{storyboard.narration.full_script}</div>
+                    </div>
+                  )}
 
                   {/* Metadata */}
-                  <div style={{ background: '#0f172a', borderRadius: 10, padding: 14 }}>
-                    <div style={{ fontSize: 13, color: '#e2e8f0', fontWeight: 600, marginBottom: 4 }}>{storyboard.metadata.title}</div>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      {storyboard.metadata.hashtags?.map((tag: string, i: number) => (
-                        <span key={i} style={{ padding: '2px 7px', background: 'rgba(99,102,241,0.1)', borderRadius: 4, fontSize: 10, color: '#818cf8' }}>{tag}</span>
-                      ))}
+                  {storyboard.metadata && (
+                    <div style={{ background: '#0f172a', borderRadius: 10, padding: 14 }}>
+                      <div style={{ fontSize: 13, color: '#e2e8f0', fontWeight: 600, marginBottom: 4 }}>{storyboard.metadata.title ?? ''}</div>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        {storyboard.metadata.hashtags?.map((tag: string, i: number) => (
+                          <span key={i} style={{ padding: '2px 7px', background: 'rgba(99,102,241,0.1)', borderRadius: 4, fontSize: 10, color: '#818cf8' }}>{tag}</span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Cost summary & generate button */}
                   <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                     <div style={{ flex: 1, padding: '10px 14px', background: '#0f172a', borderRadius: 8, fontSize: 12 }}>
-                      예상 비용: <span style={{ color: storyboard.estimated_cost <= 1 ? '#22c55e' : '#ef4444', fontWeight: 700 }}>${storyboard.estimated_cost.toFixed(2)}</span>
-                      <span style={{ color: '#475569', marginLeft: 8 }}>{storyboard.duration_target}초</span>
+                      예상 비용: <span style={{ color: (storyboard.estimated_cost ?? 0) <= 1 ? '#22c55e' : '#ef4444', fontWeight: 700 }}>${(storyboard.estimated_cost ?? 0).toFixed(2)}</span>
+                      <span style={{ color: '#475569', marginLeft: 8 }}>{storyboard.duration_target ?? 0}초</span>
                     </div>
                     <button onClick={handleGenerateVideo} disabled={loading} style={{
                       padding: '10px 20px', borderRadius: 8, border: 'none',
@@ -387,8 +391,8 @@ export default function Home() {
                     <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 6 }}>영상 생성 완료!</h2>
                     <p style={{ fontSize: 13, color: '#94a3b8', marginBottom: 20 }}>{storyboard?.metadata?.title}</p>
                     <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 20 }}>
-                      <Stat label="비용" value={`$${storyboard?.estimated_cost?.toFixed(2)}`} />
-                      <Stat label="길이" value={`${storyboard?.duration_target}초`} />
+                      <Stat label="비용" value={`$${(storyboard?.estimated_cost ?? 0).toFixed(2)}`} />
+                      <Stat label="길이" value={`${storyboard?.duration_target ?? 0}초`} />
                     </div>
                     <a href={videoUrl} target="_blank" rel="noopener noreferrer" style={{
                       display: 'inline-block', padding: '11px 22px', borderRadius: 9, border: 'none',
@@ -498,9 +502,9 @@ function StoryboardPreview({ storyboard, activeScene, onSceneClick }: { storyboa
       {/* Timeline */}
       <div style={{ padding: '10px 12px', background: '#050510' }}>
         <div style={{ display: 'flex', gap: 2 }}>
-          {storyboard.scenes.map((s: any, i: number) => (
+          {(storyboard.scenes ?? []).map((s: any, i: number) => (
             <button key={i} onClick={() => onSceneClick(i)} style={{
-              flex: s.duration / storyboard.duration_target, height: 28, borderRadius: 5, cursor: 'pointer',
+              flex: s.duration / (storyboard.duration_target || 1), height: 28, borderRadius: 5, cursor: 'pointer',
               border: activeScene === i ? '2px solid #fff' : '1px solid transparent',
               background: `${TYPE_COLORS[s.type]}${activeScene === i ? '' : '40'}`,
               fontSize: 8, fontWeight: 600, color: activeScene === i ? '#fff' : '#94a3b8',
