@@ -153,8 +153,8 @@ export default function Home() {
           ...form,
           keyFeatures: form.keyFeatures.split(',').map(s => s.trim()).filter(Boolean),
           images: [
-            { key: 'image_1', description: '제품 정면 이미지', url: 'https://placehold.co/1080x1920/1a1a2e/ffffff?text=Product' },
-            { key: 'image_2', description: '제품 텍스처', url: 'https://placehold.co/1080x1920/2d1b4e/ffffff?text=Texture' },
+            { key: 'image_1', description: '멀티어댑터 제품 정면 이미지 (화이트, 콤팩트 디자인)', url: 'https://meliens.com/web/product/big/202603/a4e5f0f728a06f2db95dfe6d1c5cb57c.jpg' },
+            { key: 'image_2', description: '멀티어댑터 사용 장면 / 상세 이미지', url: 'https://meliens.com/web/product/extra/big/202512/86fd8cee21f58ac36b556ef5eabf7cad.jpg' },
           ],
         }),
       });
